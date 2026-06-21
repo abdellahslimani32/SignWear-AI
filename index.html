@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SignWear AI — Operator Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div class="boot-overlay" id="bootOverlay">
+  <div class="boot-overlay__inner">
+    <img src="assets/logo_monogram.png" alt="" class="boot-overlay__logo" />
+    <div class="boot-overlay__lines mono" id="bootLines"></div>
+    <div class="boot-overlay__skip mono" id="bootSkip">click anywhere to skip</div>
+  </div>
+</div>
+
+<div class="scanline-overlay" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <img src="assets/logo_monogram.png" alt="" class="brand__mark" />
+    <div class="brand__text">
+      <span class="brand__name">SIGNWEAR AI</span>
+      <span class="brand__sub">Operator Dispatch Console</span>
+    </div>
+  </div>
+  <div class="topbar__status">
+    <span class="dot dot--live" aria-hidden="true"></span>
+    <span class="mono">LIVE SIMULATION</span>
+    <span class="topbar__clock mono" id="clock">--:--:--</span>
+  </div>
+</header>
+
+<main class="layout">
+
+  <section class="panel panel--trigger" aria-label="Gesture trigger controls">
+    <div class="panel__label">Trigger a gesture</div>
+    <div class="gesture-grid" id="gestureGrid"></div>
+    <button class="btn btn--ghost" id="randomBtn">
+      <span class="btn__icon">⟳</span> Simulate random
+    </button>
+
+    <div class="panel__label panel__label--sub">Alert history</div>
+    <div class="history" id="historyList">
+      <div class="history__empty">No alerts yet this session.</div>
+    </div>
+  </section>
+
+  <section class="panel panel--hand3d" aria-label="3D glove visualization">
+    <div class="panel__label">
+      Live gesture render <span class="mono panel__sub" id="handStatus">idle</span>
+    </div>
+    <div class="hand3d__viewport" id="hand3dViewport"></div>
+    <div class="hand3d__hint mono">drag to rotate · scroll to zoom</div>
+  </section>
+
+  <section class="panel panel--gate" aria-label="Confidence gate">
+    <div class="panel__label">Confidence gate <span class="mono panel__sub">85% threshold</span></div>
+    <div class="gate">
+      <svg viewBox="0 0 220 130" class="gate__arc" id="gateArc">
+        <path d="M 20 110 A 90 90 0 0 1 200 110" class="gate__track" />
+        <path d="M 20 110 A 90 90 0 0 1 200 110" class="gate__fill" id="gateFill" />
+        <line x1="0" y1="0" x2="0" y2="0" class="gate__tick" id="gateTick" />
+      </svg>
+      <div class="gate__readout">
+        <span class="gate__value mono" id="gateValue">--%</span>
+        <span class="gate__caption" id="gateCaption">awaiting trigger</span>
+      </div>
+    </div>
+    <div class="telemetry__chart-wrap">
+      <canvas id="telemetryChart" height="140"></canvas>
+    </div>
+    <div class="telemetry__empty" id="telemetryEmpty">Sensor telemetry will appear here.</div>
+  </section>
+
+  <section class="panel panel--dispatch" aria-label="Dispatch record">
+    <div class="panel__label">Dispatch record</div>
+    <div class="dispatch" id="dispatchEmpty">
+      <p>No active alert. The console never auto-dispatches below the confidence threshold —
+      it always falls back to a human operator instead of guessing.</p>
+    </div>
+
+    <div class="confirm-gate hidden" id="confirmGate">
+      <div class="confirm-gate__pulse">📳</div>
+      <div class="confirm-gate__text">
+        <div class="confirm-gate__title">Haptic pulse — hold gesture to confirm</div>
+        <div class="confirm-gate__sub">On the real glove: keep signing or press the physical confirm button before this transmits.</div>
+      </div>
+      <div class="confirm-gate__ring-wrap">
+        <svg viewBox="0 0 60 60" class="confirm-gate__ring">
+          <circle cx="30" cy="30" r="26" class="confirm-gate__ring-track" />
+          <circle cx="30" cy="30" r="26" class="confirm-gate__ring-fill" id="confirmRingFill" />
+        </svg>
+        <span class="confirm-gate__countdown mono" id="confirmCountdown">3</span>
+      </div>
+      <button class="btn btn--scenario" id="confirmHoldBtn">Hold to confirm</button>
+    </div>
+
+    <div class="dispatch dispatch--active hidden" id="dispatchActive">
+      <div class="dispatch__row">
+        <span class="status-badge" id="statusBadge">STATUS</span>
+        <span class="mono dispatch__id" id="payloadId"></span>
+      </div>
+      <div class="dispatch__alert" id="alertType">—</div>
+      <div class="dispatch__grid">
+        <div><span class="dispatch__k">Gesture</span><span class="mono dispatch__v" id="gestureVal">—</span></div>
+        <div><span class="dispatch__k">Confidence</span><span class="mono dispatch__v" id="confidenceVal">—</span></div>
+        <div><span class="dispatch__k">Transmission</span><span class="mono dispatch__v" id="transmissionVal">—</span></div>
+        <div><span class="dispatch__k">Timestamp (UTC)</span><span class="mono dispatch__v" id="timestampVal">—</span></div>
+      </div>
+      <div class="dispatch__grid dispatch__grid--secondary" id="dispatchSecondaryGrid">
+        <div><span class="dispatch__k">GPS fix</span><span class="mono dispatch__v" id="gpsVal">—</span></div>
+        <div><span class="dispatch__k">Encrypted payload</span><span class="mono dispatch__v" id="encryptedVal">—</span></div>
+      </div>
+      <button class="btn btn--confirm hidden" id="confirmBtn">Confirm &amp; dispatch</button>
+    </div>
+  </section>
+
+  <section class="panel panel--scenario" aria-label="Disaster scenario simulation">
+    <div class="panel__label">
+      Disaster scenario — multi-incident command view
+      <span class="mono panel__sub" id="scenarioCounter"></span>
+    </div>
+    <div class="scenario__controls">
+      <button class="btn btn--scenario" id="scenarioBtn">▶ Launch disaster scenario</button>
+      <button class="btn btn--ghost hidden" id="scenarioResetBtn">Reset</button>
+    </div>
+    <div class="scenario__body">
+      <div class="scenario__map-wrap">
+        <svg viewBox="0 0 400 240" class="scenario__map" id="scenarioMap">
+          <defs>
+            <pattern id="mapGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1f2530" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <rect width="400" height="240" fill="url(#mapGrid)" />
+
+          <!-- stylized city blocks, purely atmospheric -->
+          <g class="scenario__blocks" opacity="0.5">
+            <rect x="20" y="30" width="34" height="22" />
+            <rect x="64" y="30" width="22" height="22" />
+            <rect x="20" y="60" width="22" height="34" />
+            <rect x="300" y="40" width="30" height="20" />
+            <rect x="338" y="40" width="40" height="20" />
+            <rect x="300" y="68" width="40" height="18" />
+            <rect x="150" y="195" width="36" height="20" />
+            <rect x="195" y="195" width="50" height="20" />
+            <rect x="255" y="195" width="30" height="20" />
+          </g>
+
+          <path d="M0 180 L60 170 L110 190 L170 150 L230 165 L290 140 L400 130" class="scenario__river" />
+
+          <text x="30" y="22" class="scenario__zone-label">ZONE A — RESIDENTIAL</text>
+          <text x="300" y="22" class="scenario__zone-label">ZONE B — INDUSTRIAL</text>
+          <text x="150" y="225" class="scenario__zone-label">ZONE C — RIVERFRONT</text>
+
+          <g id="scenarioPins"></g>
+        </svg>
+        <div class="scenario__empty" id="scenarioEmpty">Launch a scenario to simulate multiple simultaneous distress signals across a disaster zone.</div>
+      </div>
+      <div class="scenario__list" id="scenarioList"></div>
+    </div>
+  </section>
+
+</main>
+
+<div class="modal-overlay hidden" id="incidentModal">
+  <div class="modal">
+    <div class="modal__top">
+      <span class="modal__title" id="modalTitle">Incident detail</span>
+      <button class="modal__close" id="modalClose" aria-label="Close">✕</button>
+    </div>
+    <div class="modal__body">
+      <div class="modal__row">
+        <button class="btn btn--scenario" id="modalReplayBtn">↻ Replay on 3D glove</button>
+      </div>
+      <pre class="modal__payload mono" id="modalPayload"></pre>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <span>Synthetic simulation for demonstration purposes — not connected to real emergency services.</span>
+  <span class="footer__sep">·</span>
+  <span>USAII Global AI Hackathon 2026 — AI for Social Good / Hardware Innovation</span>
+</footer>
+
+<script src="audio.js"></script>
+<script src="hand3d.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
